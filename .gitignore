@@ -1,0 +1,14 @@
+build/
+build_coverage/
+*.exe
+*.obj
+*.o
+*.pdb
+*.ilk
+*.bin
+.vs/
+.vscode/
+CMakeUserPresets.json
+*.tmp
+Thumbs.db
+desktop.ini
