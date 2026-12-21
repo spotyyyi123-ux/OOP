@@ -265,6 +265,7 @@ std::set<int> PhraseNode::evaluate(const InvertedIndex& index) const { // std::s
 
 void PhraseNode::collectTerms(std::vector<std::string>& terms) const {
     for (const std::string& term : terms_) { // по очереди добавляет каждый терм фразы 
+        terms.push_back(term);
     }
 }
 
