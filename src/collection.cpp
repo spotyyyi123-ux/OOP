@@ -8,18 +8,16 @@
 #include <system_error>
 #include <utility>
 
-namespace fs = std::filesystem;
+namespace fs = std::filesystem; // псевдоним пространства имён  
 
 namespace {
-
-bool isTextFile(const fs::path& path) {
+bool isTextFile(const fs::path& path) { // Проверка что это .txt, работаем мы только с этим расширением
     const std::string extension = path.extension().string();
     return extension == ".txt" || extension == ".TXT";
 }
-
 }
 
-std::vector<CollectionInfo> CollectionCatalog::listCollections() const {
+std::vector<CollectionInfo> CollectionCatalog::listCollections() const { // функция для тогго чтобы вернуть список коллекции из чего состоит
     const fs::path root = fs::u8path(root_);
     std::error_code error;
     if (!fs::exists(root, error) || !fs::is_directory(root, error)) {
@@ -47,9 +45,9 @@ std::vector<CollectionInfo> CollectionCatalog::listCollections() const {
 }
 
 std::string CollectionCatalog::collectionPath(const std::string& name) const {
-    return (fs::u8path(root_) / fs::u8path(name)).generic_u8string();
+    return (fs::u8path(root_) / fs::u8path(name)).generic_u8string(); // вовзращает склеинную строку вида пути 
 }
-
+// документы коллекции, отсортированные по имени файла; у каждого поля id, path, text заполнены.
 std::vector<Document> CollectionCatalog::loadDocuments(const std::string& name) const {
     const fs::path directory = fs::u8path(collectionPath(name));
     std::error_code error;

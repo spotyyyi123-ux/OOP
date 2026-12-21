@@ -1,11 +1,11 @@
 #include "text.hpp"
 
-namespace {
-
+namespace { // анонимное пространство имён. Всё, что внутри, имеет внутреннюю линковку доступно только в этом .cpp
+// Это инкапсуляция деталей реализации на уровне файла
 bool isContinuationByte(unsigned char value) {
-    return (value & 0xC0) == 0x80;
+    return (value & 0xC0) == 0x80; // проверка корректности многобайтовых последовательност 
 }
-
+// Переводит std::string (UTF-8 байты) в std::u32string (UTF-32, один char32_t на код-поинт)
 std::u32string decodeUtf8(const std::string& text) {
     std::u32string result;
     result.reserve(text.size());
@@ -50,7 +50,7 @@ std::u32string decodeUtf8(const std::string& text) {
     }
     return result;
 }
-
+// Обратное преобразование
 std::string encodeUtf8(const std::u32string& text) {
     std::string result;
     result.reserve(text.size() * 2);
@@ -75,13 +75,13 @@ std::string encodeUtf8(const std::u32string& text) {
 }
 
 char32_t toLowerCodePoint(char32_t codePoint) {
-    if (codePoint >= U'A' && codePoint <= U'Z') {
+    if (codePoint >= U'A' && codePoint <= U'Z') { // Латинские A–Z -строчные (разница кодов 32)
         return codePoint + 32;
     }
-    if (codePoint >= 0x410 && codePoint <= 0x42F) {
+    if (codePoint >= 0x410 && codePoint <= 0x42F) { // Кириллица А–Я (U+0410–U+042F) - а–я (U+0430–U+044F) тоже +32
         return codePoint + 32;
     }
-    if (codePoint == 0x401) {
+    if (codePoint == 0x401) { // Ё (U+0401) → ё (U+0451) — это отдельный символ, выпадающий из общего диапазона
         return 0x451;
     }
     return codePoint;
@@ -96,7 +96,7 @@ bool isWordCodePoint(char32_t codePoint) {
 
 }
 
-std::string toLowerUtf8(const std::string& text) {
+std::string toLowerUtf8(const std::string& text) { // декодировать - понизить каждый символ - закодировать обратно
     const std::u32string decoded = decodeUtf8(text);
     std::u32string lowered;
     lowered.reserve(decoded.size());
@@ -107,26 +107,26 @@ std::string toLowerUtf8(const std::string& text) {
 }
 
 std::vector<std::string> SimpleTokenizer::tokenize(const std::string& text) const {
-    std::vector<std::string> words;
-    std::u32string current;
+    std::vector<std::string> words; // результат
+    std::u32string current; // текущ слово
     auto flush = [&words, &current]() {
         if (!current.empty()) {
             words.push_back(encodeUtf8(current));
         }
         current.clear();
     };
-    for (char32_t codePoint : decodeUtf8(text)) {
+    for (char32_t codePoint : decodeUtf8(text)) { // каждый символ понижаем 
         const char32_t lowered = toLowerCodePoint(codePoint);
-        if (isWordCodePoint(lowered)) {
+        if (isWordCodePoint(lowered)) { // Если символ — часть слова, дописываем в current 
             current.push_back(lowered);
         } else {
-            flush();
+            flush(); // иначе вызываем flush (это разделитель — слово закончилось)
         }
     }
     flush();
     return words;
 }
-
+// Пример: "Привет, МИР! 42" - ["привет", "мир", "42"]
 std::string StemmingTokenizer::stem(const std::string& word) {
     static const std::u32string kEndings[] = {
         U"ами", U"ями", U"ого", U"его", U"ому", U"ему", U"ыми", U"ими",
@@ -136,30 +136,35 @@ std::string StemmingTokenizer::stem(const std::string& word) {
         U"их",  U"а",   U"я",   U"о",   U"е",   U"ы",   U"и",   U"у",
         U"ю",   U"ь",
         U"ing", U"ed",  U"ly",  U"es",  U"s",
-    };
+    }; // стеммер по окончаниям отрезает у слова самое длинное подходящее окончание из списка 
 
     const std::u32string decoded = decodeUtf8(word);
-    if (decoded.size() <= 4) {
+    if (decoded.size() <= 4) { // Ранний выход
         return word;
     }
     std::size_t cut = 0;
-    for (const std::u32string& ending : kEndings) {
+    for (const std::u32string& ending : kEndings) { // Для каждого окончания пропускаем, если оно не короче всего слова
         if (ending.size() >= decoded.size()) {
             continue;
         }
+        // decoded.compare(pos, len, ending) == 0 проверка суффикса остаток должен быть не меньше 3 символов.
         if (decoded.compare(decoded.size() - ending.size(), ending.size(), ending) == 0) {
             const std::size_t stemLength = decoded.size() - ending.size();
-            if (stemLength >= 3 && ending.size() > cut) {
-                cut = ending.size();
+            if (stemLength >= 3 && ending.size() > cut) { // берём самое длинное из подошедших
+                cut = ending.size(); // 
             }
         }
     }
-    if (cut == 0) {
+    if (cut == 0) { // ничего не нашли возвращаем слово как было
         return word;
     }
-    return encodeUtf8(decoded.substr(0, decoded.size() - cut));
+    return encodeUtf8(decoded.substr(0, decoded.size() - cut)); // иначе возвращаем префикс закодированный в UTF-8
 }
 
+// Метод tokenize виртуальный; если написать просто tokenize(text), 
+// вызов уйдёт по виртуальной таблице обратно в StemmingTokenizer::tokenize, и получится бесконечная рекурсия. 
+// Указание имени базового класса напрямую вызывает его реализацию.
+// Затем для каждого токена применяется stem. Получаем поток стемов и в индексе, и в запросе.
 std::vector<std::string> StemmingTokenizer::tokenize(const std::string& text) const {
     std::vector<std::string> words = SimpleTokenizer::tokenize(text);
     for (std::string& word : words) {
